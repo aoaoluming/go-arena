@@ -1,0 +1,79 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>围棋对局</title>
+<style>
+body{margin:0;background:#f6f4ed;color:#183532;font:16px system-ui;accent-color:#126553}
+main{max-width:min(91vw,71vh,840px);margin:2vh auto}header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0}
+canvas{width:100%;background:linear-gradient(130deg,#efc079,#f0cd93,#e3ae63);box-shadow:0 3px #a97037,0 10px 28px #65461220;border-radius:6px}
+button{padding:10px;border:1px solid #d5d8cb;background:#fffcf7;color:inherit;border-radius:7px;font:inherit;cursor:pointer}
+#auto{flex:1;background:#135d4b;color:white}a,#status{color:#136856}input{width:100%}small{color:#5e736e}strong{font-size:1.3em}
+
+*{box-sizing:border-box}
+main.enhanced{max-width:1060px;width:94vw;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);gap:26px}
+aside{align-self:start;background:#fffcf7;padding:20px;border-radius:14px;border:1px solid #dedfd4;font-variant-numeric:tabular-nums}
+aside section{margin:14px 0}aside small{font-size:13px}
+#odds{height:12px;border-radius:6px;background:#fff;border:1px solid #b7c5be;overflow:hidden}
+#fill{height:100%;background:#183532;transition:width .25s}
+#curve{background:#edf4ed;box-shadow:none;cursor:crosshair;display:block}
+#heat{width:auto}#metrics{line-height:1.9;font-size:14px}
+#status{display:block;margin:10px 0}
+@media(max-width:800px){main.enhanced{display:block;max-width:620px}aside{margin:16px 0;padding:14px}}
+</style><main>
+<div><header><b id=title>围棋对局</b><a id=sg>棋谱 SGF</a></header>
+<canvas width=1260 height=1260 id=board></canvas>
+<section><strong id=last></strong><small id=count></small></section>
+<input type=range min=0 value=0 id=bar>
+<nav><button onclick="seek(0)">开局</button><button onclick="seek(i-1)">◀</button><button id=auto>播放</button><button onclick="seek(i+1)">▶</button><button onclick="seek(g.moves.length)">最新</button></nav>
+<b id=status></b><div id=stats></div><details><summary>提子记录</summary><div id=historyList></div></details></div>
+<aside hidden id=panel>
+<header><b>KataGo · 局势分析</b><small id=vis></small></header>
+<section><strong id=black></strong><strong id=white></strong></section>
+<div id=odds><div id=fill></div></div>
+<section><b id=lead></b><small id=at></small></section>
+<section><b>黑棋胜率</b><small>点击曲线回放</small></section>
+<canvas id=curve width=800 height=320></canvas>
+<section><small>开局</small><small id=end></small></section>
+<div id=metrics></div>
+<hr style="border:0;border-top:1px solid #dedfd4">
+<label><input type=checkbox id=heat> 地盘预测</label>
+<p><small>深色为黑方，浅色为白方。颜色越深或越亮，归属越确定。</small></p>
+<small>胜率与目差为引擎估算，终局以裁判为准。</small>
+</aside></main>
+<script>
+const $=s=>document.getElementById(s),ctx=$('board').getContext('2d'),letters='ABCDEFGHJKLMNOPQRST'
+let g,i=0,live=true,timer
+function seek(k){i=Math.max(0,Math.min(k,g.moves.length));live=i===g.moves.length;draw()}
+$('bar').oninput=e=>seek(+e.target.value)
+function stop(){clearInterval(timer);timer=null;$('auto').textContent='播放'}
+$('auto').onclick=()=>{if(timer)return stop();if(live)seek(0);$('auto').textContent='暂停';timer=setInterval(()=>{seek(i+1);if(live)stop()},700)}
+function draw(){
+let n=g.size,d=1260/(n+1),m=g.moves[i-1],all=g.moves,xy=k=>(k+1)*d
+ctx.clearRect(0,0,1260,1260);ctx.fillStyle=ctx.strokeStyle='#52371c';ctx.font='25px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1.6
+function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=fill;ctx.fill()}
+for(let k=0;k<n;k++){let a=xy(k);ctx.beginPath();ctx.moveTo(a,d);ctx.lineTo(a,n*d);ctx.moveTo(d,a);ctx.lineTo(n*d,a);ctx.stroke()
+for(let edge of [d*.35,1260-d*.35]){ctx.fillText(letters[k],a,edge);ctx.fillText(n-k,edge,a)}}
+let s=n===9?2:3
+for(let x of [s,(n-1)/2,n-1-s])for(let y of [s,(n-1)/2,n-1-s])circle(xy(x),xy(y),5,'#503518')
+if($('heat').checked)g.analysis?.[i]?.ownership.forEach((v,k)=>{
+ctx.fillStyle=v>0?'#142425':'#fff';ctx.globalAlpha=Math.abs(v)*.007
+ctx.fillRect(xy(k%n)-d/2,xy(Math.floor(k/n))-d/2,d,d)})
+ctx.globalAlpha=1
+if(m)[...m.board].forEach((v,k)=>{if(v==='.')return
+let x=xy(k%n),y=xy(Math.floor(k/n)),r=.47*d,t=ctx.createRadialGradient(x-r*.38,y-r*.5,0,x,y,r)
+t.addColorStop(0,v==='B'?'#626869':'#fff');t.addColorStop(1,v==='B'?'#080a0b':'#e6e4da')
+circle(x+1,y+3,r,'#30201255');circle(x,y,r,t);if(m.point===letters[k%n]+(n-Math.floor(k/n)))circle(x,y,r*.23,'#f34940')})
+$('title').textContent=(g.players?(g.white_backend==='claude'?'Astra × Claude Code Flash':'Astra × 梁神 Flash'):'围棋')+' · '+g.id
+$('sg').href='/'+g.id+'.sgf'
+$('bar').max=all.length;$('bar').value=i
+$('last').textContent=m?(m.color==='B'?'黑 ':'白 ')+m.point:'开局'
+$('count').textContent=(m?.seconds!=null?m.seconds+' 秒 · ':'')+i+' / '+all.length+' 手'
+$('status').textContent=!live?'回放中':g.result||(g.paused?'已暂停 · ':'')+('轮到'+(g.turn==='B'?'黑':'白')+'棋')
+$('stats').replaceChildren()
+for(let c of ['B','W']){
+let rows=all.slice(0,i).filter(a=>a.color===c),el=document.createElement('section')
+el.textContent=(c==='B'?'● 黑':'○ 白')+(g.players?' · '+(c==='B'?'Astra':'Flash')+' / '+g.players[c]:'')+'　提 '+rows.reduce((a,b)=>a+b.taken.length,0)+' 子　'+rows.reduce((a,b)=>a+b.seconds,0).toFixed(1)+' 秒'
+$('stats').append(el)}
+$('historyList').textContent=all.slice(0,i).map((a,j)=>a.taken.length?'第 '+(j+1)+' 手 '+a.point+' 提 '+a.taken.length+' 子':'').filter(Boolean).join(' · ')||'暂无';if(g.analysis)analysis()}
+/*SPECTATOR*/
+async function refresh(){try{g=await(await fetch('/game')).json();if(live)i=g.moves.length;draw()}catch{$('status').textContent='连接中断，正在重试'}}
+refresh();setInterval(refresh,2500)
+</script>

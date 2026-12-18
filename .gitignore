@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.log
+*.err
+*.sgf
+*.pause*
+*.analysis.*
+*.white.json
+*.zip
+.env*
+flash.yml
+tool-bootstrap.mjs
+kata/*
+!kata/arena.cfg
